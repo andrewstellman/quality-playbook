@@ -8,3 +8,7 @@ note: v2 applied by Leon Romanovsky to the rdma tree on 2026-11-26 as dba1616ead
 
 - The v2 patch as sent.
 - The reproducer and QEMU logs are kept with the run records until the fix is in a released kernel.
+
+## History
+
+- 2026-11-30 (weekly tracker): dba1616eadfbcd510863e6526d3bfa5022b5c424 is in rdma for-next a8671ee9bde1 (29 Nov), not in rdma for-rc. Not in rdma for-rc e7732ec135b5 or mainline (master 19cc08c1a6a6, after v7.4-rc5). No new list mail.
