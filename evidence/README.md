@@ -90,12 +90,11 @@ The Gson (google/gson#3006) and Linux zram (`2f529e73`) fixes predate this folde
 | [nvmet-anagrpid](./nvmet-anagrpid/) | nvmet: ANA group ID 128 clamped to 0 by array_index_nospec() | [link](https://lore.kernel.org/r/20261106134313.34829-1-astellman@stellman-greene.com) | Applied to nvme-7.4 by Keith Busch on 2026-11-06 (commit f3c20e42ff5628b93ed0084154cf62082a2157b2); not yet in mainline. v2 sent to linux-nvme 2026-11-06 (Message-ID <20261106134313.34829-1-astellman@stellman-greene.com>), rebased on next-20261105, answering Sagi's v1 question on testing. Yuehong Wu had posted the same fix on 2026-11-06, credited v1 and said he had no objection to the original being taken; v2 credits him and invites his Tested-by; Andrew replied in his thread pointing to v2 the same day. | 2026-11-06 |
 | [rxe-mw-invalidate-unbound](./rxe-mw-invalidate-unbound/) | rxe: invalidating an unbound (FREE) type 2 memory window dereferenced a NULL mw->qp and mw->mr | [link](https://lore.kernel.org/linux-rdma/20261119151327.95446-1-astellman@stellman-greene.com/) | Applied by Leon Romanovsky to the rdma tree on 2026-11-22 as 4075ceed67949f (wip/leon-for-next, for rdma-next); not yet in mainline. Sent 2026-11-19 to Zhu Yanjun, Cc Jason Gunthorpe, Leon Romanovsky, linux-rdma, linux-kernel. Sashiko review found no issues. | 2026-11-22 |
 
-### Ready: reviewed, not yet presented to Andrew under SUBMISSION-PROTOCOL.md (3)
+### Ready: reviewed, not yet presented to Andrew under SUBMISSION-PROTOCOL.md (2)
 
 | folder | bug | link | note | updated |
 |---|---|---|---|---|
 | [adonis-toroute-qs-mutation](./adonis-toroute-qs-mutation/) | adonisjs/http-server: toRoute mutates the caller's options |  | Panel approved after text fixes. | 2026-10-01 |
-| [adonis-unknown-content-type](./adonis-unknown-content-type/) | adonisjs/http-server: type() writes Content-Type: false for unknown types |  | Panel approved after text fixes. | 2026-10-01 |
 | [cobra-complete-after-dashdash](./cobra-complete-after-dashdash/) | cobra: completion drops a flag-looking argument after -- |  | Full panel + focused re-review: all SHIP. Not yet presented under the protocol. | 2026-10-01 |
 
 ### Needs work before it can go out (3)
