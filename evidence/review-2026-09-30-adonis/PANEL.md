@@ -19,7 +19,6 @@ You are one member of a review panel. Andrew Stellman plans to submit these as P
 | toroute-qs-mutation | toRoute mutates the caller's options (`options.qs = undefined`), so a brisk route redirect loses qs after the first request |
 | send-error-object | response.send(new Error()) serializes to `{}` JSON; docs say errors are converted via toString |
 | lookup-route-error | findOrFail throws a plain Error instead of the defined E_CANNOT_LOOKUP_ROUTE (regression from v6) |
-| unknown-content-type | type() writes `Content-Type: false` for unknown types (extension-less downloads) |
 | reset-content-body | status(205).send(body) sends content; RFC 9110 says MUST NOT |
 
 ## Maintainer context everyone needs

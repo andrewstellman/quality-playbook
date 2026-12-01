@@ -10,7 +10,6 @@ Method: per ID, copy of /tmp/adonw (node_modules symlinked), split fix.patch int
 | toroute-qs-mutation | "expected '/posts/1' to equal '/posts/1?published=true'" (2nd request) | 28/28 | fails | 661/0 | 0 | clean | no bug | PASS |
 | send-error-object | `expected "content-type" of "text/plain; charset=utf-8", got "application/json; charset=utf-8"` | 95/95 | fails | 661/0 | 0 | clean | OK | PASS |
 | lookup-route-error | "expected [Function] to throw 'Exception' but 'Error: Cannot lookup route "posts.show"' was thrown" | 78/78 | fails | 661/0 | 0 | clean | **still prints BUG PRESENT**: urlFor unchanged | PASS (mechanical), see finding 1 |
-| unknown-content-type | `expected "content-type" of "application/octet-stream", got "false"` | 95/95 | fails | 661/0 | 0 | clean | bug absent | PASS |
 | reset-content-body | "expected '11' to equal '0'" (content-length) | 95/95 | fails | 661/0 | 0 | clean | OK, 205 then 200 framed on one connection | PASS |
 
 Every red failure is for the claimed reason (the new test only; all other tests in the file passed in the red run).
@@ -62,13 +61,6 @@ Confidence: high
 3. `error.message = ...` reassignment after construction for the "for method" variant is a hack (template is `Cannot lookup route "%s"`, src/errors.ts:41). Ask whether a second error or an options override is preferred; at minimum comment it.
 4. Red only exercised the first assertion; the POST-variant assertion was never red on its own. Split into two tests.
 
-### unknown-content-type
-Verdict: SHIP
-Confidence: medium
-1. Edge (base -> fixed): `type('')`, `type('.nope')` false -> application/octet-stream; `type('json')` and `type('text/plain','utf-8')` unchanged; `type('plain/text')`, `type('application/x-foo')` unchanged.
-2. Masking case: `type('html','utf-8')` and `type('.nope','utf-8')` were `false`, are now `application/octet-stream`, because charset is appended before lookup (`html; charset=utf-8` is not resolvable). Not a regression, but the PR's "as Express does" is not exact (Express only looks up when there is no "/"). Soften to "falls back to octet-stream".
-3. Test writes `LICENSE` under BASE_PATH; teardown removes BASE_PATH (tests/response.spec.ts:37), so no leak. Only the download path is tested, not `type()` directly.
-
 ### reset-content-body
 Verdict: SHIP
 Confidence: medium
@@ -82,5 +74,5 @@ No verdict changed. Confirmer's own pushbacks match mine: client url_builder dep
 
 ## Summary
 1. All 8 fixes: red for the claimed reason, green, red again on revert, suite 661/0, tsc/eslint/prettier clean, confirmer repros flipped (except lookup-route urlFor).
-2. SHIP: uuid-matcher, redirect-qs-separator, toroute-qs-mutation (retitle fix(redirect)), unknown-content-type, reset-content-body.
+2. SHIP: uuid-matcher, redirect-qs-separator, toroute-qs-mutation (retitle fix(redirect)), reset-content-body.
 3. FIX-REQUIRED (text and/or guard, not rewrite): cookie-maxage-zero (config maxAge:0 flip), send-error-object (toJSON override, JSON->text, message exposure), lookup-route-error (urlFor still plain Error, ignoreExceptions silences reports).

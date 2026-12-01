@@ -10,7 +10,6 @@ Method: per ID, copy base, `git apply --include='tests/*'` -> run the patch's sp
 | toroute-qs-mutation | `expected '/posts/1' to equal '/posts/1?published=true'` | 28/28 | same | 661/0 | 0 | PASS |
 | send-error-object | `expected "content-type" of "text/plain; charset=utf-8", got "application/json; charset=utf-8"` | 95/95 | same | 661/0 | 0 | PASS |
 | lookup-route-error | `expected [Function] to throw 'Exception' but 'Error: Cannot lookup route "posts.sho...' was thrown` | 78/78 | same | 661/0 | 0 | PASS on the new test; PR claim incomplete (see below) |
-| unknown-content-type | `expected "content-type" of "application/octet-stream", got "false"` | 95/95 | same | 661/0 | 0 | PASS |
 | reset-content-body | `expected '11' to equal '0'` (content-length) | 95/95 | same | 661/0 | 0 | PASS |
 
 eslint: exit 0 on all 16 changed files. Every red fails for the claimed reason. Confirmer repros: base exits 1 (BUG PRESENT) and fixed exits 0 for 7 of 8; lookup-route-error fixed still exits 1 (BUG PRESENT).
@@ -63,14 +62,6 @@ Findings:
 3. `new E_CANNOT_LOOKUP_ROUTE([id])` then overwriting `error.message` for the method variant works (stack header verified: `Exception: Cannot lookup route "u" for method "POST"`) but is a hack; a maintainer may prefer a second error or an extended message template. Low priority.
 4. Observable change: messages identical, but `ExceptionHandler.shouldReport` now returns false for these errors (repro: true before, false after) because E_CANNOT_LOOKUP_ROUTE is in ignoreExceptions (src/exception_handler.ts:97). Errors from bad route names will stop being reported/logged. PR must say this.
 
-### unknown-content-type
-Verdict: SHIP
-Confidence: medium
-Findings:
-1. Repro fixed: `type('.nope')` and download of extension-less LICENSE give `application/octet-stream`; controls for .txt and plain send unchanged. Test asserts content-type and content-length and body.
-2. The "as Express's res.type() does" claim: I did not verify it. Drop or have S7 verify.
-3. `response.type('')` or other falsy input also gets octet-stream now; not tested, not in PR. Fine.
-
 ### reset-content-body
 Verdict: FIX-REQUIRED
 Confidence: medium
@@ -82,5 +73,5 @@ Findings:
 
 ## Summary
 - All 8 tests fail for the stated reason without the fix, pass with it, fail again on revert; suite 661/0, tsc and eslint clean on every tree.
-- Clean to send: uuid-matcher, redirect-qs-separator, cookie-maxage-zero, unknown-content-type.
+- Clean to send: uuid-matcher, redirect-qs-separator, cookie-maxage-zero.
 - Must change first: lookup-route-error (urlBuilder.urlFor still throws plain Error; repro still fails), toroute-qs-mutation (wrong `response` scope), send-error-object (undisclosed toJSON/subclass change), reset-content-body (untested resetContent claim, undisclosed empty-205 header change).

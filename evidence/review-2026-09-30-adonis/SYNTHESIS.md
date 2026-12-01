@@ -11,7 +11,6 @@ Both executors independently: every new test fails on base for the claimed reaso
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | uuid-matcher | S | S | S | S | S | S | S | S | S | F | S | S | S | F | S |
 | toroute-qs-mutation | F | S | S | S | S | S | F | F | S | S | S | S | S | S | F |
-| unknown-content-type | S | S | F | S | S | S | F | F | F | F | S | S | S | F | F |
 | cookie-maxage-zero | S | F | F | S | F | F | F | F | S | F | F | F | S | F | S |
 | redirect-qs-separator | S | S | S | F | S | F | S | F | F | F | F | S | S | S | S |
 | reset-content-body | F | S | S | S | F | F | F | F | F | F | F | F | S | F | F |
@@ -23,7 +22,6 @@ Both executors independently: every new test fails on base for the claimed reaso
 **Ready after the text-only changes already applied (v2 PR text in each evidence folder):**
 - uuid-matcher. S3/S7 only questioned "typo from #53"; O4 verified #50 asked for `[0-9A-Fa-f]` and thetutlage agreed, and #53 landed `a-z`. Text now states that and drops the RFC sentence.
 - toroute-qs-mutation. Scope changed to `fix(redirect)` (5 reviewers). Diff-restating text and padding doc quote cut.
-- unknown-content-type. RFC §8.3 sentence cut (wrong section, doesn't support the fallback). Express precedent kept (verified in Express source by S7, O4). States that direct `type()` calls change too.
 - cookie-maxage-zero. Five reviewers found the undisclosed compat change: config `cookie: { maxAge: 0 }` now emits `Max-Age=0` on every cookie. Now stated. The misleading clearCookie sentence (clearCookie uses -1, never hit this) and the doc quote are cut.
 
 **Needs a code revision and a second review:**
