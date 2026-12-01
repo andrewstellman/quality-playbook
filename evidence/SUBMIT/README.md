@@ -66,7 +66,7 @@ The function-implement-zoderror fix is the least minimal; the issue says so.
 
 ## adonisjs/http-server (added 2026-09-30)
 
-Full panel review in `evidence/review-2026-09-30-adonis/SYNTHESIS.md`. Four are ready: `submit-adonis-uuid-matcher.sh`, `submit-adonis-toroute-qs-mutation.sh`, `submit-adonis-unknown-content-type.sh`, `submit-adonis-cookie-maxage-zero.sh`. Each opens a draft PR against `9.x`, after running `npm run quick:test` and `npm run typecheck` on the Mac. redirect-qs-separator and reset-content-body need revision; lookup-route-error goes as an issue; send-error-object is dropped.
+Full panel review in `evidence/review-2026-09-30-adonis/SYNTHESIS.md`. Three are ready: `submit-adonis-uuid-matcher.sh`, `submit-adonis-toroute-qs-mutation.sh`, `submit-adonis-cookie-maxage-zero.sh`. Each opens a draft PR against `9.x`, after running `npm run quick:test` and `npm run typecheck` on the Mac. redirect-qs-separator and reset-content-body need revision; lookup-route-error goes as an issue; send-error-object is dropped.
 
 ## Wave 2: cobra, setuptools, addressable, javalin (added 2026-10-01)
 
