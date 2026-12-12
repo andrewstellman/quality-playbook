@@ -5917,6 +5917,11 @@ def build_worker_command(args: argparse.Namespace, target_path: str) -> List[str
         command.extend(["--strategy", ",".join(args.strategy)])
     if args.model:
         command.extend(["--model", args.model])
+    # 2026-12-12: forward the Council roster. Without this a parallel run's
+    # worker resolved the config/default roster, so --council-roster never
+    # reached Phase 4 (found in the haiku-reqdoc study's D8 runs).
+    if getattr(args, "council_roster", None):
+        command.extend(["--council-roster", args.council_roster])
     if getattr(args, "no_formal_docs", False):
         command.append("--no-formal-docs")
     # v1.5.7 instruction 051 A-8: propagate --logs-flat to the worker.

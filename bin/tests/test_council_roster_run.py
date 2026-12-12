@@ -75,6 +75,14 @@ class RunRosterTests(unittest.TestCase):
             self.assertEqual(council_config.council_members(Path(d)), council_config.council_members())
 
 
+class WorkerCommandTests(unittest.TestCase):
+    def test_worker_command_forwards_the_roster(self):
+        args = run_playbook.parse_args(["--codex", "--model", "gpt-x", "--council-roster", "gpt-x,gpt-x,gpt-x", "--full-run", "."])
+        cmd = run_playbook.build_worker_command(args, ".")
+        i = cmd.index("--council-roster")
+        self.assertEqual(cmd[i + 1], "gpt-x,gpt-x,gpt-x")
+
+
 class PromptTests(unittest.TestCase):
     def test_default_phase4_is_the_literal_file(self):
         text = run_playbook.phase4_prompt()
