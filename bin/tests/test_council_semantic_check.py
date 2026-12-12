@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 import unittest
+from contextlib import redirect_stderr
 from datetime import datetime, timezone
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
@@ -366,9 +368,12 @@ class CLITests(_IsolatedEnvTestCase):
     def test_main_exits_2_on_unbalanced_args(self) -> None:
         self.assertEqual(csc.main(["some-repo", "--member", "x"]), 2)
 
-    def test_main_exits_2_on_empty_members(self) -> None:
+    def test_main_without_members_needs_the_roster_response_files(self) -> None:
+        # 2026-12-12: with no --member, assemble reads every roster member's
+        # response file; with none present it fails instead of assembling.
         with TemporaryDirectory() as tmp:
-            self.assertEqual(csc.main([tmp]), 2)
+            with redirect_stderr(StringIO()):
+                self.assertEqual(csc.main([tmp]), 1)
 
     def test_main_assembles_from_response_files(self) -> None:
         with TemporaryDirectory() as tmp:

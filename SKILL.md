@@ -541,7 +541,7 @@ After the main spec audit triage, each Council member runs a per-REQ verdict aga
 
 3. **Batching threshold.** When a run produces more than 15 Tier 1/2 REQs, split into batches of up to 15 REQs per prompt per Council member. The same reviewer sees each batch sequentially; their response entries are concatenated into one `reviews[]` array under the same `reviewer` string.
 
-4. **Reviewer identifier stability.** Use fixed strings like `"claude-opus-4.7"`, `"gpt-5.5"`, `"claude-sonnet-4.6"` (the default Council roster). The majority computation `quality_gate.py` runs groups on this field — a typo silently becomes a fourth reviewer and breaks the 2-of-3 majority check.
+4. **Reviewer identifier stability.** Use the member identifiers `semantic-check plan` prints: the roster in `quality/council_roster.json` when the runner recorded one (a roster that repeats a model gets seat ids such as `"gpt-6-sol-seat1"`), otherwise fixed strings like `"claude-opus-4.7"`, `"gpt-5.5"`, `"claude-sonnet-4.6"` (the default Council roster). The majority computation `quality_gate.py` runs groups on this field — a typo silently becomes a fourth reviewer and breaks the 2-of-3 majority check.
 
 5. **Output.** Assemble `quality/citation_semantic_check.json` with `python3 -m bin.quality_playbook semantic-check assemble` (see `phase_prompts/phase4.md`), not by hand: the assembler stamps each review with `req_hash`, which the gate uses to reject a review that predates a rewrite of its REQ. Standard manifest wrapper, record array named `reviews`. One file per run, regenerated on every audit pass.
 

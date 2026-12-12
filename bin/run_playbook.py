@@ -1054,6 +1054,15 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     # --iterations wins; absent both, args.iterations stays None.
     if args.iterations is None and args.full_run:
         args.iterations = list(ALL_STRATEGIES)
+
+    # 2026-12-12: reject a roster whose seat ids would collide before any
+    # phase runs (Phase 4 would otherwise fail after Phases 1-3).
+    if getattr(args, "council_roster", None):
+        from bin import council_config
+        try:
+            council_config.seat_ids(args.council_roster.split(","))
+        except ValueError as exc:
+            parser.error(f"--council-roster: {exc}")
     return args
 
 
@@ -1322,8 +1331,41 @@ def phase3_prompt() -> str:
     return _load_phase_prompt("phase3", skill_fallback_guide=SKILL_FALLBACK_GUIDE)
 
 
-def phase4_prompt() -> str:
-    return _load_phase_prompt("phase4", skill_fallback_guide=SKILL_FALLBACK_GUIDE)
+def phase4_prompt(
+    council_roster: Optional[Sequence[str]] = None,
+    session_model: Optional[str] = None,
+) -> str:
+    """Phase 4 prompt; a roster that repeats a model gets seat instructions
+    before Part A (2026-12-12; council_config.seat_note)."""
+    text = _load_phase_prompt("phase4", skill_fallback_guide=SKILL_FALLBACK_GUIDE)
+    if council_roster:
+        from bin import council_config
+        note = council_config.seat_note(council_roster, session_model)
+        if note:
+            text = text.replace("Part A — spec audit:", note + "\n\nPart A — spec audit:", 1)
+    return text
+
+
+def _write_council_roster(repo_dir: Path, args: argparse.Namespace) -> tuple:
+    """Record this run's Council roster, and seat instructions for a roster
+    that repeats a model, in quality/council_roster.json. The in-session
+    semantic-check plan/assemble steps read it, so --council-roster reaches
+    a session that can't read the operator's config (2026-12-12)."""
+    import json
+    from bin import council_config
+    models = list(_active_council_roster(args))
+    seats = council_config.seat_ids(models)
+    note = council_config.seat_note(models, getattr(args, "model", None))
+    if not note and len(models) > 1 and len(set(models)) == 1:
+        print(f"WARN: every Council seat uses {models[0]} but --model is "
+              f"{getattr(args, 'model', None)!r}; pass --model exactly as in "
+              "--council-roster (or leave it out) so the session gets the seat "
+              "instructions.", file=sys.stderr)
+    path = Path(repo_dir) / "quality" / council_config.ROSTER_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"members": list(seats), "models": models, "note": note}, indent=2) + "\n",
+                    encoding="utf-8")
+    return tuple(models)
 
 
 def phase5_prompt() -> str:
@@ -1371,13 +1413,15 @@ def _effective_prefix(args: Optional[argparse.Namespace]) -> str:
 
 
 def build_phase_prompt(
-    phase: str, no_seeds: bool, *, prefix: str = ""
+    phase: str, no_seeds: bool, *, prefix: str = "",
+    council_roster: Optional[Sequence[str]] = None,
+    session_model: Optional[str] = None,
 ) -> str:
     body = {
         "1": phase1_prompt(no_seeds),
         "2": phase2_prompt(),
         "3": phase3_prompt(),
-        "4": phase4_prompt(),
+        "4": phase4_prompt(council_roster, session_model),
         "5": phase5_prompt(),
         "6": phase6_prompt(),
     }[phase]
@@ -1394,13 +1438,28 @@ def single_pass_prompt(no_seeds: bool, *, prefix: str = "") -> str:
     return _apply_prompt_prefix(body, prefix)
 
 
-def iteration_prompt(strategy: str, *, prefix: str = "") -> str:
+def iteration_prompt(strategy: str, *, prefix: str = "", council_note: str = "") -> str:
     body = _load_phase_prompt(
         "iteration",
         skill_fallback_guide=SKILL_FALLBACK_GUIDE,
         strategy=strategy,
     ).rstrip("\n")
+    if council_note:
+        # 2026-12-12: iterations re-run the spec audit and semantic check.
+        body += "\n\nWhen this iteration runs the Council (spec audit or semantic check):\n" + council_note
     return _apply_prompt_prefix(body, prefix)
+
+
+def _iteration_council_note(repo_dir: Path, args: argparse.Namespace) -> str:
+    """Return the recorded roster's seat instructions for an iteration
+    prompt (2026-12-12). The roster file is rewritten only when this
+    invocation passes --council-roster (or no roster is recorded yet)."""
+    from bin import council_config
+    # Keep a recorded roster unless this invocation passes --council-roster,
+    # so a bare --next-iteration doesn't reset a seat roster.
+    if getattr(args, "council_roster", None) or council_config.run_roster(repo_dir) is None:
+        _write_council_roster(repo_dir, args)
+    return council_config.run_roster_note(repo_dir)
 
 
 def next_strategy(strategy: str) -> str:
@@ -3914,9 +3973,12 @@ def run_one_phase(
         _phase3_skipped_sentinel(repo_dir).unlink(missing_ok=True)
 
     phase_index = phase_list.index(phase) + 1 if phase in phase_list else 1
+    council_roster = _write_council_roster(repo_dir, args) if phase == "4" else None
     prompt = build_phase_prompt(
         phase, no_seeds=args.no_seeds,
         prefix=_effective_prefix(args),
+        council_roster=council_roster,
+        session_model=getattr(args, "model", None),
     )
     output_file = _control_prompts_dir(
         repo_dir, args=args, timestamp=timestamp,
@@ -4036,7 +4098,9 @@ def _pace_between_prompts(
 
 
 def _build_group_prompt(
-    phases: Sequence[str], no_seeds: bool, *, prefix: str = ""
+    phases: Sequence[str], no_seeds: bool, *, prefix: str = "",
+    council_roster: Optional[Sequence[str]] = None,
+    session_model: Optional[str] = None,
 ) -> str:
     """Concatenate per-phase prompt bodies for a multi-phase group.
 
@@ -4055,7 +4119,8 @@ def _build_group_prompt(
     for i, phase in enumerate(phases):
         # build_phase_prompt is called WITHOUT its prefix kwarg here;
         # we apply the prefix once to the assembled group below.
-        body = build_phase_prompt(phase, no_seeds=no_seeds)
+        body = build_phase_prompt(phase, no_seeds=no_seeds, council_roster=council_roster,
+                                  session_model=session_model)
         if i > 0:
             parts.append(f"\n\n=== Phase {phase} ({phase_label(phase)}) ===\n\n")
         parts.append(body)
@@ -4241,9 +4306,12 @@ def run_one_phase_group(
         lib.log(f"  Phase group {group_label}: {labels} — single prompt"),
     )
 
+    council_roster = _write_council_roster(repo_dir, args) if "4" in group else None
     prompt = _build_group_prompt(
         group, no_seeds=args.no_seeds,
         prefix=_effective_prefix(args),
+        council_roster=council_roster,
+        session_model=getattr(args, "model", None),
     )
     exit_code = run_prompt(
         repo_dir,
@@ -4906,7 +4974,8 @@ def run_one_singlepass(repo_dir: Path, args: argparse.Namespace, timestamp: str)
         # execute_strategy_list handles multi-item lists one strategy at a time.
         strategy_name = args.strategy[0]
         prompt = iteration_prompt(
-            strategy_name, prefix=_effective_prefix(args)
+            strategy_name, prefix=_effective_prefix(args),
+            council_note=_iteration_council_note(repo_dir, args),
         )
         pass_label = f"iteration-{strategy_name}"
         lib.logboth(log_file, lib.log(f"Starting iteration ({strategy_name}): {repo_dir.name} (runner={args.runner}, building on existing quality/)"))
@@ -5523,7 +5592,8 @@ def run_one_iterations(
             before = lib.count_bug_writeups(repo_dir)
 
             prompt = iteration_prompt(
-                strategy, prefix=_effective_prefix(args)
+                strategy, prefix=_effective_prefix(args),
+                council_note=_iteration_council_note(repo_dir, args),
             )
             pass_label = f"iteration-{strategy}"
             output_file = _control_prompts_dir(

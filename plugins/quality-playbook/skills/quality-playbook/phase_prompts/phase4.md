@@ -27,10 +27,12 @@ vote on each Tier 1/2 REQ's citation_excerpt. Execute these steps:
 1. Generate per-Council-member prompts:
      python3 -m bin.quality_playbook semantic-check plan .
    This writes one or more prompt files to
-   quality/council_semantic_check_prompts/<member>.txt per member in the
-   Council roster (bin/council_config.py: claude-opus-4.7, gpt-5.5,
-   claude-sonnet-4.6). For >15 Tier 1/2 REQs, prompts are split into
-   batches of 5 (<member>-batch<N>.txt).
+   quality/council_semantic_check_prompts/<member>.txt per member in this
+   run's Council roster: quality/council_roster.json when the runner
+   recorded one, otherwise bin/council_config.py (by default
+   claude-opus-4.7, gpt-5.5, claude-sonnet-4.6). The command prints the
+   members. For >15 Tier 1/2 REQs, prompts are split into batches of 5
+   (<member>-batch<N>.txt).
    If no Tier 1/2 REQs exist (Spec Gap run), this step writes an empty
    quality/citation_semantic_check.json directly — skip steps 2-4.
 
@@ -42,10 +44,13 @@ vote on each Tier 1/2 REQ's citation_excerpt. Execute these steps:
    (supports|overreaches|unclear), and reasoning.
 
 3. Assemble the semantic-check output:
-     python3 -m bin.quality_playbook semantic-check assemble . \
-       --member claude-opus-4.7  --response quality/council_semantic_check_responses/claude-opus-4.7.json \
-       --member gpt-5.5          --response quality/council_semantic_check_responses/gpt-5.5.json \
-       --member claude-sonnet-4.6 --response quality/council_semantic_check_responses/claude-sonnet-4.6.json
+     python3 -m bin.quality_playbook semantic-check assemble .
+   With no --member arguments it reads
+   quality/council_semantic_check_responses/<member>.json for every member
+   of the roster that `plan` printed. (The explicit form, one
+   `--member <id> --response <path>` pair per member, still works; use it
+   if assemble reports "no Council members supplied", which means the
+   installed bundle predates the no-argument form.)
    This writes quality/citation_semantic_check.json with the assembled per-REQ verdicts (a `{schema_version, generated_at, reviews[]}` wrapper carrying one entry per Tier 1/2 REQ).
 
 4. Verify the output file exists. Phase 6's gate invariant #17 requires

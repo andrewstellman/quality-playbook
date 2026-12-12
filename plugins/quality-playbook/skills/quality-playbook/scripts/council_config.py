@@ -44,8 +44,127 @@ DEFAULT_COUNCIL_MEMBERS: tuple[str, ...] = (
 )
 
 
-def council_members() -> tuple[str, ...]:
+# Per-run roster (2026-12-12). The runner writes the roster it resolved
+# (--council-roster flag, then config file, then default) to
+# quality/council_roster.json before Phase 4, so the in-session
+# `semantic-check plan` and `assemble` steps use the same roster the
+# operator chose. Before this, --council-roster only changed the Phase 4
+# log banner: the session read the config file (unreachable from a
+# sandboxed session) or the default roster.
+ROSTER_FILE = "council_roster.json"
+
+
+def seat_ids(models) -> tuple[str, ...]:
+    """Distinct Council member identifiers for a roster.
+
+    A roster that repeats a model (for example three gpt-6-sol seats) gets
+    numbered identifiers (gpt-6-sol-seat1, gpt-6-sol-seat2, gpt-6-sol-seat3),
+    because the identifiers name the per-member prompt and response files
+    and the gate groups votes by them. Models that appear once keep their
+    own name. Raises ValueError if the identifiers would still collide.
+    """
+    models = [m.strip() for m in models if m and m.strip()]
+    seen: dict = {}
+    out = []
+    for m in models:
+        if models.count(m) > 1:
+            seen[m] = seen.get(m, 0) + 1
+            out.append(f"{m}-seat{seen[m]}")
+        else:
+            out.append(m)
+    if len({s.lower() for s in out}) != len(out):
+        raise ValueError(f"Council seat identifiers collide: {out}")
+    return tuple(out)
+
+
+def _read_roster_file(repo_dir):
+    import json
+    from pathlib import Path
+
+    path = Path(repo_dir) / "quality" / ROSTER_FILE
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print(f"WARN: {path} is unreadable; ignoring it.", file=sys.stderr)
+        return None
+    members = data.get("members") if isinstance(data, dict) else None
+    if (
+        not isinstance(members, list)
+        or not members
+        or not all(isinstance(m, str) and m.strip() for m in members)
+        or len(set(members)) != len(members)
+    ):
+        print(f"WARN: {path} has no valid members list; ignoring it.", file=sys.stderr)
+        return None
+    return data
+
+
+def run_roster(repo_dir) -> "tuple[str, ...] | None":
+    """The roster the runner recorded for this run, or None."""
+    data = _read_roster_file(repo_dir)
+    return tuple(m.strip() for m in data["members"]) if data else None
+
+
+def run_roster_note(repo_dir) -> str:
+    """The seat instructions the runner recorded for this run ('' if none)."""
+    data = _read_roster_file(repo_dir)
+    note = data.get("note", "") if data else ""
+    return note if isinstance(note, str) else ""
+
+
+def seat_note(models, session_model=None) -> str:
+    """Instructions for a roster that repeats a model ('' otherwise).
+
+    Without them, a session told to consult a Council it can't reach has
+    improvised: one session wrote every seat itself, one sent seats to other
+    models, one declared the Council unavailable and stopped.
+    """
+    models = [m.strip() for m in models if m and m.strip()]
+    # Only for a roster whose seats all use one model, and only when the
+    # session is that model or unknown; other rosters keep the plain prompt.
+    if len(models) < 2 or len(set(models)) != 1:
+        return ""
+    if session_model and session_model != models[0]:
+        return ""
+    seats = seat_ids(models)
+    pairs = ", ".join(f"{s} ({m})" for s, m in zip(seats, models))
+    lines = [
+        f"Council for this run (quality/{ROSTER_FILE}): {pairs}.",
+        "For this run, this list replaces every instruction in SKILL.md, "
+        "references/spec_audit.md and quality/RUN_SPEC_AUDIT.md to use three "
+        "different models, tools or vendors.",
+        "Each seat is run by the model named for it and by no other model: "
+        "never send a seat to a different model, CLI or API.",
+        "Run each seat in its own sub-agent of that model: a fresh context "
+        "that gets only that seat's prompt and the files it needs. Don't write "
+        "any seat's report or response in this session's own context. If you "
+        "can't start such a sub-agent, stop Phase 4 and report that instead.",
+        "Complete every seat and record each one under its seat id in Council "
+        "Status. Don't record a seat as unavailable because the other seats "
+        "use the same model.",
+    ]
+    if session_model:
+        lines.append(f"This session is running {session_model}.")
+    lines.append(
+        "Part A: for each seat in turn, have a sub-agent for that seat write "
+        "its auditor report to "
+        "quality/spec_audits/YYYY-MM-DD-auditor-<seat id>.md, finishing it "
+        "before starting the next seat and without giving it another seat's "
+        "report; then do the triage. Part B, after the triage: for each seat "
+        "in turn, have a new sub-agent for that seat write its response to "
+        "quality/council_semantic_check_responses/<seat id>.json from that "
+        "seat's prompt file, finishing it before starting the next seat."
+    )
+    return "\n".join(lines)
+
+
+def council_members(repo_dir=None) -> tuple[str, ...]:
     """Return the active Council roster.
+
+    When ``repo_dir`` is given and the runner recorded a roster for the run
+    in ``quality/council_roster.json``, that roster wins (2026-12-12).
 
     Resolution (v1.5.7 D6 6c, instruction 052 / ship-blocker A-9):
       1. The ``council_members`` key in the per-operator config file
@@ -74,6 +193,11 @@ def council_members() -> tuple[str, ...]:
         who wants to clear the override should ``qpb config unset
         council_members`` rather than write an empty list.
     """
+    if repo_dir is not None:
+        recorded = run_roster(repo_dir)
+        if recorded:
+            return recorded
+
     # Soft-import keeps council_config import-time-safe for callers that
     # don't ship qpb_config (mirrors the dual-import convention used for
     # council_config itself in council_semantic_check.py).

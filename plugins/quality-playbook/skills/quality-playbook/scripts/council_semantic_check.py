@@ -67,11 +67,11 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 try:
     from . import archive_lib
     from . import benchmark_lib as lib
-    from .council_config import council_members, DEFAULT_COUNCIL_MEMBERS
+    from .council_config import council_members, DEFAULT_COUNCIL_MEMBERS, run_roster_note
 except ImportError:  # running as a script from the repo root
     import archive_lib
     import benchmark_lib as lib
-    from council_config import council_members, DEFAULT_COUNCIL_MEMBERS
+    from council_config import council_members, DEFAULT_COUNCIL_MEMBERS, run_roster_note
 
 
 VALID_VERDICTS = ("supports", "overreaches", "unclear")
@@ -538,7 +538,7 @@ def plan_prompts(
     """
     repo = Path(repo_dir).resolve()
     quality_dir = repo / "quality"
-    roster = list(members) if members is not None else list(council_members())
+    roster = list(members) if members is not None else list(council_members(repo))
 
     reqs = collect_tier_12_reqs(quality_dir)
     prompts_dir = quality_dir / PROMPTS_SUBDIR
@@ -637,11 +637,16 @@ def _plan_main(argv: List[str]) -> int:
           f"{(repo / 'quality' / PROMPTS_SUBDIR).relative_to(repo)}:")
     for p in prompts:
         print(f"  {p.relative_to(repo)}")
+    members = list(council_members(repo))
+    print("Council members: " + ", ".join(members))
+    note = run_roster_note(repo)
+    if note:
+        print(note)
     print(
         "Next: feed each prompt to its Council member, capture the JSON-array "
         "response to quality/council_semantic_check_responses/<member>.json, "
-        "and run `quality_playbook semantic-check assemble <repo> --member ... "
-        "--response ...`."
+        "and run `python3 -m bin.quality_playbook semantic-check assemble .` "
+        "(it reads every member's response file)."
     )
     return 0
 
@@ -677,15 +682,18 @@ def _assemble_main(argv: List[str]) -> int:
         )
         return 2
     if not args.member:
-        print("no Council members supplied; nothing to assemble", file=sys.stderr)
-        return 2
+        # 2026-12-12: with no --member, assemble every roster member's
+        # response file at its standard path.
+        for member_id in council_members(Path(args.repo).resolve()):
+            args.member.append(member_id)
+            args.response.append(str(Path(args.repo) / "quality" / "council_semantic_check_responses" / f"{member_id}.json"))
 
     # Phase 7 r8: typo-and-drift protection. The gate's invariant #17 groups
     # reviews by `reviewer` — an unrecognized identifier (`claude-opus-4.6`,
     # trailing whitespace, etc.) silently becomes a phantom fourth reviewer
     # and breaks the 2-of-3 vote. Validate against the canonical roster at
     # CLI entry so the operator sees the typo before it reaches the gate.
-    roster = set(council_members())
+    roster = set(council_members(Path(args.repo).resolve()))
     unknown = [m for m in args.member if m not in roster]
     if unknown:
         expected = ", ".join(sorted(roster))

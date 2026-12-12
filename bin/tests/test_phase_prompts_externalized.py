@@ -441,7 +441,9 @@ class PhasePromptByteEqualityTests(unittest.TestCase):
         # the interview was offered at the end of Phase 2 (do not re-offer as
         # a blocking step). phase3: 12047 → 12434 codepoints. Recomputed.
         "phase3":                (12434, "604cd2f515129cdb8cfe5cff5dc8ce6884e300797718de637ff00917e0e152ed"),
-        "phase4":                ( 4475, "b4c4dd6a103cbfe71d5f136b1a2bc5ebdf136125ec276e8a9c84129620b9c289"),
+        # 2026-12-12: phase4.md describes the run's recorded Council roster and the
+        # no-argument assemble form (literal file; seat notes are added by the runner).
+        "phase4":                ( 4652, "eefaf67ec72bf55f7302a71177e5cacbb5e0735a406cb262c1888349378d1a18"),
         # v1.5.7 090g: phase5.md gained the explicit apply→run→
         # revert green-cycle block. v1.5.7 090o: phase5.md gained
         # the build-prep paragraph (Keto cold-cache fix:
