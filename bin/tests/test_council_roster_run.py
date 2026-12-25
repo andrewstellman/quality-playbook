@@ -57,6 +57,18 @@ class RunRosterTests(unittest.TestCase):
         self.assertIn("own sub-agent", note)
         self.assertIn("Complete every seat", note)
 
+    def test_note_says_how_each_harness_starts_a_seat(self):
+        note = council_config.seat_note(["a", "a", "a"], "a")
+        self.assertIn("Codex or Claude Code, leave its model unset", note)
+        self.assertIn("In GitHub Copilot CLI an unset model can mean a different one, so set it to a exactly", note)
+        self.assertIn("so it inherits this session's model", note)
+        self.assertIn("Never pick another model", note)
+        self.assertNotIn("of that model", note)
+        grouped = run_playbook._build_group_prompt(["3", "4"], True, council_roster=["a"] * 3, session_model="a")
+        self.assertIn("leave its model unset", grouped)
+        # Without --model the session's model is unknown, so don't say to inherit it.
+        self.assertNotIn("unset", council_config.seat_note(["a", "a", "a"]))
+
     def test_bare_next_iteration_keeps_a_recorded_seat_roster(self):
         with tempfile.TemporaryDirectory() as d:
             with contextlib.redirect_stderr(io.StringIO()):
@@ -64,6 +76,24 @@ class RunRosterTests(unittest.TestCase):
                 note = run_playbook._iteration_council_note(Path(d), _args(None, "gpt-x"))
             self.assertIn("gpt-x-seat1", note)
             self.assertEqual(council_config.council_members(Path(d))[0], "gpt-x-seat1")
+
+    def test_next_iteration_on_another_model_does_not_say_to_inherit(self):
+        with tempfile.TemporaryDirectory() as d:
+            with contextlib.redirect_stderr(io.StringIO()):
+                run_playbook._write_council_roster(Path(d), _args("gpt-x,gpt-x,gpt-x", "gpt-x"))
+                for model in (None, "other"):
+                    note = run_playbook._iteration_council_note(Path(d), _args(None, model))
+                    self.assertIn("gpt-x-seat1 (gpt-x)", note)
+                    self.assertNotIn("unset", note)
+                    self.assertNotIn("This session is running", note)
+                    self.assertEqual(council_config.run_roster_note(Path(d)), note)
+                self.assertIn("unset", run_playbook._iteration_council_note(Path(d), _args(None, "gpt-x")))
+
+    def test_mismatched_run_gets_no_note_in_iterations(self):
+        with tempfile.TemporaryDirectory() as d:
+            with contextlib.redirect_stderr(io.StringIO()):
+                run_playbook._write_council_roster(Path(d), _args("gpt-x,gpt-x,gpt-x", "other"))
+                self.assertEqual(run_playbook._iteration_council_note(Path(d), _args(None, "other")), "")
 
     def test_colliding_roster_is_rejected_at_parse_time(self):
         with contextlib.redirect_stderr(io.StringIO()):

@@ -1452,14 +1452,27 @@ def iteration_prompt(strategy: str, *, prefix: str = "", council_note: str = "")
 
 def _iteration_council_note(repo_dir: Path, args: argparse.Namespace) -> str:
     """Return the recorded roster's seat instructions for an iteration
-    prompt (2026-12-12). The roster file is rewritten only when this
-    invocation passes --council-roster (or no roster is recorded yet)."""
+    prompt (2026-12-12). The recorded roster is replaced only when this
+    invocation passes --council-roster (or none is recorded yet)."""
+    import json
     from bin import council_config
     # Keep a recorded roster unless this invocation passes --council-roster,
     # so a bare --next-iteration doesn't reset a seat roster.
     if getattr(args, "council_roster", None) or council_config.run_roster(repo_dir) is None:
         _write_council_roster(repo_dir, args)
-    return council_config.run_roster_note(repo_dir)
+        return council_config.run_roster_note(repo_dir)
+    data = council_config._read_roster_file(repo_dir)
+    if not data.get("note"):
+        return ""
+    # Rebuild a kept note for this invocation's --model, so it doesn't tell
+    # seats to inherit a model this session isn't running. Save it too:
+    # `semantic-check plan` prints the recorded note.
+    models = data.get("models") or []
+    model = getattr(args, "model", None)
+    data["note"] = council_config.seat_note(models, model if model in models else None)
+    path = Path(repo_dir) / "quality" / council_config.ROSTER_FILE
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return data["note"]
 
 
 def next_strategy(strategy: str) -> str:

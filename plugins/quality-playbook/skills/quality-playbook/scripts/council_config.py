@@ -137,7 +137,9 @@ def seat_note(models, session_model=None) -> str:
         "different models, tools or vendors.",
         "Each seat is run by the model named for it and by no other model: "
         "never send a seat to a different model, CLI or API.",
-        "Run each seat in its own sub-agent of that model: a fresh context "
+        # With a known session model, "of that model" reads as a request to
+        # name one in the spawn call; the sentence below says how instead.
+        f"Run each seat in its own sub-agent{'' if session_model else ' of that model'}: a fresh context "
         "that gets only that seat's prompt and the files it needs. Don't write "
         "any seat's report or response in this session's own context. If you "
         "can't start such a sub-agent, stop Phase 4 and report that instead.",
@@ -146,7 +148,15 @@ def seat_note(models, session_model=None) -> str:
         "use the same model.",
     ]
     if session_model:
-        lines.append(f"This session is running {session_model}.")
+        # Codex and Claude Code sub-agents inherit an unset model; Copilot's
+        # built-in agents have their own defaults, so there it must be named.
+        lines.append(
+            f"This session is running {session_model}. When you start a seat's "
+            "sub-agent in Codex or Claude Code, leave its model unset so it "
+            "inherits this session's model. In GitHub Copilot CLI an unset model "
+            f"can mean a different one, so set it to {session_model} exactly. "
+            "Never pick another model from the sub-agent tool's list."
+        )
     lines.append(
         "Part A: for each seat in turn, have a sub-agent for that seat write "
         "its auditor report to "
